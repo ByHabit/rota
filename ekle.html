@@ -1118,72 +1118,104 @@ bolumler +
 '}\n' +
 'function siralaAcKapa() { var k = document.getElementById("siralaKutu"); if(k) k.style.display = (k.style.display === "block") ? "none" : "block"; }\n' +
 '/* Listeyi en kisa tura gore dizer, harita acmaz. */\n' +
-'function enKisaTuraGoreSirala(baslangicTuru) {\n' +
-'    if (aktifYerel < 0) return;\n' +
-'    var bas;\n' +
-'    if (baslangicTuru === "merkez") {\n' +
-'        if (!merkezVar()) { alert("Merkez koordinatı tanımlı değil."); return; }\n' +
-'        bas = { enlem: MERKEZ.enlem, boylam: MERKEZ.boylam };\n' +
-'    } else {\n' +
-'        if (!benimKonum) { alert("Önce yukarıdaki Konum düğmesine basın."); return; }\n' +
-'        bas = { enlem: benimKonum.e, boylam: benimKonum.b };\n' +
-'    }\n' +
-'    var L = yerelListeler[aktifYerel];\n' +
-'    var liste = [], disarida = [];\n' +
-'    for (var i = 0; i < L.uyeler.length; i++) {\n' +
-'        var o = ogrBul(L.uyeler[i]);\n' +
-'        if (!o) continue;\n' +
-'        /* Alinmis duraklar siralamaya girmez, listenin sonuna gider */\n' +
-'        if (alinanlar[o.id]) { disarida.push(o.id); continue; }\n' +
-'        if (o.enlem !== undefined && o.enlem !== null && o.enlem !== "") { liste.push(o); }\n' +
-'        else { disarida.push(o.id); }\n' +
-'    }\n' +
-'    if (liste.length < 2) { alert("Sıralamak için en az iki koordinatlı durak gerekiyor."); return; }\n' +
+'var merkezYolMesafesi = {};\n' +
 '\n' +
+'/* Merkezden her ogrenciye yol mesafesi. Tek OSRM istegi, sonuc onbellege alinir. */\n' +
+'function merkezMesafeleriHazirla(bitince) {\n' +
+'    if (!merkezVar()) { bitince(); return; }\n' +
+'    var eksik = [];\n' +
+'    for (var i = 0; i < OGRENCILER.length; i++) {\n' +
+'        var o = OGRENCILER[i];\n' +
+'        if (o.enlem === undefined || o.enlem === null || o.enlem === "") continue;\n' +
+'        if (merkezYolMesafesi[o.id] === undefined) eksik.push(o);\n' +
+'    }\n' +
+'    if (eksik.length === 0) { bitince(); return; }\n' +
+'    var idler = [], noktalar = [osrmNokta(MERKEZ.enlem, MERKEZ.boylam)];\n' +
+'    for (var j = 0; j < eksik.length; j++) {\n' +
+'        idler.push(eksik[j].id);\n' +
+'        noktalar.push(osrmNokta(eksik[j].enlem, eksik[j].boylam));\n' +
+'    }\n' +
 '    var not = document.getElementById("konumNot");\n' +
-'    if (not) not.textContent = "En kısa tur hesaplanıyor...";\n' +
-'    var noktalar = [osrmNokta(bas.enlem, bas.boylam)];\n' +
-'    for (var j = 0; j < liste.length; j++) { noktalar.push(osrmNokta(liste[j].enlem, liste[j].boylam)); }\n' +
-'\n' +
-'    osrmEnKisaTur(noktalar, function(v){\n' +
-'        var yeni = [];\n' +
-'        for (var t = 0; t < v.sira.length; t++) {\n' +
-'            var n = v.sira[t];\n' +
-'            if (n === 0) continue;\n' +
-'            yeni.push(liste[n - 1].id);\n' +
+'    if (not) not.textContent = "Merkeze yol mesafeleri hesaplanıyor...";\n' +
+'    osrmMesafeler(noktalar, function(v){\n' +
+'        for (var k = 0; k < idler.length; k++) {\n' +
+'            var m = v.mesafeler[k + 1];\n' +
+'            if (typeof m === "number") { merkezYolMesafesi[idler[k]] = m; }\n' +
 '        }\n' +
-'        if (yeni.length !== liste.length) { alert("Sıralama alınamadı."); return; }\n' +
-'        yerelListeler[aktifYerel].uyeler = yeni.concat(disarida);\n' +
-'        yerelKaydet(); yerelCiz(); filtrele();\n' +
-'        if (not) {\n' +
-'            not.textContent = "En kısa tur: " + metreYaz(v.mesafe) +\n' +
-'                              ", yaklaşık " + Math.round(v.sure / 60) + " dk (trafiksiz).";\n' +
-'        }\n' +
+'        if (not) not.textContent = "Merkeze yol mesafeleri güncel.";\n' +
+'        bitince();\n' +
 '    }, function(h){\n' +
-'        if (not) not.textContent = "Tur hesaplanamadı (" + h + ").";\n' +
-'        alert("En kısa tur hesaplanamadı: " + h);\n' +
+'        if (not) not.textContent = "Merkeze yol mesafesi alınamadı (" + h + "), kuş uçuşu kullanıldı.";\n' +
+'        bitince();\n' +
 '    });\n' +
+'}\n' +
+'\n' +
+'/* Siralama olcusu. Yol mesafesi varsa o kullanilir; yoksa kus ucusuna dusulur.\n' +
+'   Hangisinin kullanildigi da donuyor ki kullaniciya dogru sey yazalim. */\n' +
+'function siraOlcusu(o, tur) {\n' +
+'    if (!o || o.enlem === undefined || o.enlem === null || o.enlem === "") return null;\n' +
+'    if (tur === "yakin" || tur === "uzak") {\n' +
+'        if (!benimKonum) return null;\n' +
+'        if (yolMesafesi[o.id] !== undefined) return { deger: yolMesafesi[o.id], yol: true };\n' +
+'        return { deger: kusUcusu(benimKonum.e, benimKonum.b, o.enlem, o.boylam), yol: false };\n' +
+'    }\n' +
+'    if (!merkezVar()) return null;\n' +
+'    if (merkezYolMesafesi[o.id] !== undefined) return { deger: merkezYolMesafesi[o.id], yol: true };\n' +
+'    return { deger: kusUcusu(MERKEZ.enlem, MERKEZ.boylam, o.enlem, o.boylam), yol: false };\n' +
 '}\n' +
 '\n' +
 'function yerelSirala(tur) {\n' +
 '    if (aktifYerel < 0) return;\n' +
 '    var L = yerelListeler[aktifYerel];\n' +
 '    if (tur === "ters") { L.uyeler.reverse(); yerelKaydet(); yerelCiz(); filtrele(); return; }\n' +
-'    var dizi = [];\n' +
-'    for (var i = 0; i < L.uyeler.length; i++) {\n' +
-'        var o = ogrBul(L.uyeler[i]); var val = null;\n' +
-'        if (o) {\n' +
-'            if (tur === "yakin" && benimKonum && o.enlem) val = kusUcusu(benimKonum.e, benimKonum.b, o.enlem, o.boylam);\n' +
-'            else if (tur === "isim") val = sadelestir(o.ad || "");\n' +
-'        }\n' +
-'        dizi.push({ id: L.uyeler[i], val: val, sira: i });\n' +
+'    if ((tur === "yakin" || tur === "uzak") && !benimKonum) {\n' +
+'        alert("Önce yukarıdaki Uzaklık Hesapla düğmesine basıp konumunuzu alın."); return;\n' +
 '    }\n' +
+'    if (tur === "merkezYakin" || tur === "merkezUzak") {\n' +
+'        if (!merkezVar()) { alert("Merkez koordinatı tanımlı değil."); return; }\n' +
+'        var oListe = aktifYerel;\n' +
+'        merkezMesafeleriHazirla(function(){\n' +
+'            /* Hesap surerken baska listeye gecilmis olabilir */\n' +
+'            if (aktifYerel === oListe) siralamayiUygula(tur);\n' +
+'        });\n' +
+'        return;\n' +
+'    }\n' +
+'    siralamayiUygula(tur);\n' +
+'}\n' +
+'\n' +
+'function siralamayiUygula(tur) {\n' +
+'    if (aktifYerel < 0) return;\n' +
+'    var L = yerelListeler[aktifYerel];\n' +
+'    var uzaktanMi = (tur === "uzak" || tur === "merkezUzak");\n' +
+'    var dizi = [], sonaGider = [], kusSayisi = 0;\n' +
+'    for (var i = 0; i < L.uyeler.length; i++) {\n' +
+'        var id = L.uyeler[i], o = ogrBul(id);\n' +
+'        /* Alinmis duraklar siralamaya girmez, listenin sonuna gider */\n' +
+'        if (o && alinanlar[id]) { sonaGider.push(id); continue; }\n' +
+'        var v = siraOlcusu(o, tur);\n' +
+'        if (v === null) { sonaGider.push(id); continue; }\n' +
+'        if (!v.yol) kusSayisi++;\n' +
+'        dizi.push({ id: id, val: v.deger, sira: i });\n' +
+'    }\n' +
+'    if (dizi.length < 2) { alert("Sıralamak için en az iki koordinatlı durak gerekiyor."); return; }\n' +
 '    dizi.sort(function(a, b) {\n' +
-'        if (a.val === null) return 1; if (b.val === null) return -1;\n' +
-'        return (a.val > b.val ? 1 : a.val < b.val ? -1 : 0) || (a.sira - b.sira);\n' +
+'        if (a.val !== b.val) return uzaktanMi ? (b.val - a.val) : (a.val - b.val);\n' +
+'        return a.sira - b.sira;\n' +
 '    });\n' +
-'    L.uyeler = dizi.map(function(item){ return item.id; });\n' +
+'    var yeni = [];\n' +
+'    for (var j = 0; j < dizi.length; j++) { yeni.push(dizi[j].id); }\n' +
+'    L.uyeler = yeni.concat(sonaGider);\n' +
 '    yerelKaydet(); yerelCiz(); filtrele();\n' +
+'    var not = document.getElementById("konumNot");\n' +
+'    if (not) {\n' +
+'        var nereye = (tur === "yakin" || tur === "uzak") ? "bulunduğun noktaya" : "merkeze";\n' +
+'        var olcu = (kusSayisi === 0) ? "yol mesafesine"\n' +
+'                 : (kusSayisi === dizi.length) ? "KUŞ UÇUŞUNA"\n' +
+'                 : ("yol mesafesine (" + kusSayisi + " durakta kuş uçuşu)");\n' +
+'        not.textContent = dizi.length + " durak " + nereye + " göre " + olcu + ", " +\n' +
+'                          (uzaktanMi ? "uzaktan yakına" : "yakından uzağa") + " sıralandı" +\n' +
+'                          (sonaGider.length ? " (" + sonaGider.length + " durak sona alındı)." : ".");\n' +
+'    }\n' +
 '}\n' +
 '\n' +
 'function yerelCiz() {\n' +
@@ -1202,9 +1234,10 @@ bolumler +
 '         "</div>";\n' +
 '    if (L.uyeler.length > 1) {\n' +
 '        h += \x27<div class="sirala-kutu" id="siralaKutu">\x27 +\n' +
-'             \x27<button class="sirala-sec" onclick="enKisaTuraGoreSirala(\\\'konum\\\')">🧭 En Kısa Tur — buradan</button>\x27 +\n' +
-'             \x27<button class="sirala-sec" onclick="enKisaTuraGoreSirala(\\\'merkez\\\')">🏫 En Kısa Tur — merkezden</button>\x27 +\n' +
-'             \x27<button class="sirala-sec" onclick="yerelSirala(\\\'isim\\\')">İsme Göre (A-Z)</button>\x27 +\n' +
+'             \x27<button class="sirala-sec" onclick="yerelSirala(\\\'yakin\\\')">📍 Bana Yakından Uzağa</button>\x27 +\n' +
+'             \x27<button class="sirala-sec" onclick="yerelSirala(\\\'uzak\\\')">📍 Bana Uzaktan Yakına</button>\x27 +\n' +
+'             \x27<button class="sirala-sec" onclick="yerelSirala(\\\'merkezYakin\\\')">🏫 Merkeze Yakından Uzağa</button>\x27 +\n' +
+'             \x27<button class="sirala-sec" onclick="yerelSirala(\\\'merkezUzak\\\')">🏫 Merkeze Uzaktan Yakına</button>\x27 +\n' +
 '             \x27<button class="sirala-sec" onclick="yerelSirala(\\\'ters\\\')">Sırayı Ters Çevir</button>\x27 +\n' +
 '             "</div>";\n' +
 '    }\n' +
