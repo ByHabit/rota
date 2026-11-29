@@ -121,6 +121,9 @@
     .konum-satir { display:none; align-items:center; gap:10px; margin-top:8px; }
     .konum-btn { padding:8px 12px; font-size:12px; font-weight:700; border-radius:6px; background:#152B24; border:1px solid #1F5240; color:#3DD68C; cursor:pointer; }
     .konum-not { font-size:11.5px; color:#8A97A8; }
+    .rota-yedek-btn { display:block; margin:10px 0 0; padding:16px; border-radius:12px;
+                      background:#1B5E20; border:1px solid #2E7D32; color:#A5D6A7;
+                      font-size:16px; font-weight:700; text-align:center; text-decoration:none; }
 
     /* Modal Pencereler */
     .modal-perde { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.75); z-index:100; align-items:center; justify-content:center; padding:16px; }
@@ -141,7 +144,7 @@
     <header>
         <div>
             <h1>Öğrenci <span>Rotaları</span></h1>
-            <div class="tarih">Son güncelleme: 27.11.2026 21:32</div>
+            <div class="tarih">Son güncelleme: 29.11.2026 14:55</div>
         </div>
         <div class="bas-dugmeler">
             <a class="yonetim-btn" href="./mahalle.html">&#128506; Mahalle</a>
@@ -168,6 +171,7 @@
             <button type="button" class="konum-btn" id="konumBtn" onclick="konumAl()">Uzaklık Hesapla</button>
             <span class="konum-not" id="konumNot"></span>
         </div>
+        <div id="rotaYedek" style="display:none"></div>
     </div>
 
     <section class="bolum" id="bolum-hepsi">
@@ -2231,19 +2235,79 @@ function rotaMenuAc(bolumId) {
 }
 
 /* Haritayi acar. Siralama zaten uygulanmis liste ile cagrilir. */
-function rotaHaritaAc(liste, bitisNoktasi) {
-    var SINIR = 10;
-    if (liste.length > SINIR) {
-        if (!confirm("Google Haritalar tek rotada en fazla " + SINIR + " durak alabiliyor.\n\n" +
-                     "İlk " + SINIR + " durak açılacak, bitince tekrar Rotayı Aç de.\n\nDevam edilsin mi?")) { return; }
-        liste = liste.slice(0, SINIR);
+var ROTA_SINIR = 10;
+
+/* Durak siniri onayi. Dokunus aninda sorulmali: tarayici window.open'i yalnizca
+   dokunustan hemen sonra aciyor, agdan donen bir cevabin icinde acmiyor. */
+function rotaSinirOnayi(adet) {
+    if (adet <= ROTA_SINIR) return true;
+    return confirm("Google Haritalar tek rotada en fazla " + ROTA_SINIR + " durak alabiliyor.\n\n" +
+                   "İlk " + ROTA_SINIR + " durak açılacak, bitince tekrar Rotayı Aç de.\n\nDevam edilsin mi?");
+}
+
+/* Sekmeyi dokunus aninda acip icine bir bekleme yazisi koyar.
+   OSRM cevabi gelince bu sekme Google Haritalar adresine yonlendirilir.
+   Neden: tarayicilar window.open icin "gecici etkinlestirme" istiyor; Chrome'da
+   ~5 sn, Safari'de ~1 sn. Yolda seyir halindeyken OSRM cevabi bundan gec gelince
+   acilis sessizce engelleniyordu. */
+function rotaPenceresiAc() {
+    var p = null;
+    try { p = window.open("", "_blank"); } catch (e) { p = null; }
+    if (!p) return null;
+    try {
+        p.document.write("<!doctype html><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+            "<title>Rota hazırlanıyor</title><body style=\"margin:0;height:100vh;display:flex;" +
+            "align-items:center;justify-content:center;background:#11151B;color:#E8EEF5;" +
+            "font:600 17px system-ui,-apple-system,sans-serif;text-align:center\">" +
+            "<div>Rota hesaplanıyor...<br><span style=\"font-weight:400;font-size:13px;opacity:.65\">" +
+            "Google Haritalar birkaç saniye içinde açılacak.</span></div>");
+        p.document.close();
+    } catch (e) { /* bazi tarayicilar yazmaya izin vermez, sorun degil */ }
+    return p;
+}
+
+/* Acik sekmeyi adrese yonlendirir. Sekme yoksa normal yoldan dener;
+   o da engellenirse kullaniciya dokunulacak bir baglanti birakir. */
+function rotaAdresineGit(url, pencere) {
+    if (pencere && !pencere.closed) {
+        try { pencere.location.href = url; return true; } catch (e) { /* asagi dus */ }
     }
+    var y = null;
+    try { y = window.open(url, "_blank"); } catch (e) { y = null; }
+    if (y) return true;
+    rotaYedekBaglanti(url);
+    return false;
+}
+
+/* Acilis engellendiginde: tek dokunusla acilacak buyuk bir baglanti goster.
+   O dokunus yeni bir etkinlestirme sayildigi icin engellenmez. */
+function rotaYedekBaglanti(url) {
+    var kutu = document.getElementById("rotaYedek");
+    if (!kutu) return;
+    kutu.innerHTML = "";
+    var a = document.createElement("a");
+    a.className = "rota-yedek-btn";
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.href = url;
+    a.textContent = "🗺 Rota hazır — açmak için dokun";
+    kutu.appendChild(a);
+    kutu.style.display = "block";
+}
+
+function rotaYedegiGizle() {
+    var kutu = document.getElementById("rotaYedek");
+    if (kutu) { kutu.style.display = "none"; kutu.innerHTML = ""; }
+}
+
+function rotaHaritaAc(liste, bitisNoktasi, pencere) {
+    if (liste.length > ROTA_SINIR) { liste = liste.slice(0, ROTA_SINIR); }
     var koords = liste.map(function(item){ return item.o.enlem + "," + item.o.boylam; });
     if (bitisNoktasi && typeof bitisNoktasi.enlem === "number") {
         koords.push(bitisNoktasi.enlem + "," + bitisNoktasi.boylam);
     }
-    /* Basta bos bolum: Maps baslangic olarak mevcut konumu kullanir. */
-    window.open("https://www.google.com/maps/dir//" + koords.join("/") + "/data=!4m2!4m1!3e0", "_blank");
+    /* Basta bos bolum: Maps baslangic olarak cihazin o anki konumunu kullanir. */
+    rotaAdresineGit("https://www.google.com/maps/dir//" + koords.join("/") + "/data=!4m2!4m1!3e0", pencere);
 }
 
 /* Yeni sirayi ekrandaki gunluk listeye de yazar ki numaralar ortussun. */
@@ -2291,7 +2355,10 @@ function rotaCalistir(tur) {
         return;
     }
 
-    if (tur === "mevcut") { rotaHaritaAc(liste, null); return; }
+    rotaYedegiGizle();
+    if (!rotaSinirOnayi(liste.length)) return;
+
+    if (tur === "mevcut") { rotaHaritaAc(liste, null, null); return; }
 
     var merkezliTur = (tur === "dagit" || tur === "merkezdentopla");
     if (merkezliTur && !merkezVar()) {
@@ -2303,9 +2370,12 @@ function rotaCalistir(tur) {
         if (!merkezVar()) { alert("Merkez koordinatı tanımlı değil. Yönetim panelinden ekleyebilirsin."); return; }
     }
     if (liste.length === 1) {
-        rotaHaritaAc(liste, (tur === "dagit") ? null : (merkezVar() ? MERKEZ : null));
+        rotaHaritaAc(liste, (tur === "dagit") ? null : (merkezVar() ? MERKEZ : null), null);
         return;
     }
+
+    /* Sekme simdi aciliyor: OSRM cevabi gecikse de acilis engellenmesin. */
+    var pencere = rotaPenceresiAc();
 
     /* Baslangic, duraklar, bitis */
     var baslangic = (tur === "topla") ? { enlem: benimKonum.e, boylam: benimKonum.b } : MERKEZ;
@@ -2333,12 +2403,15 @@ function rotaCalistir(tur) {
             not.textContent = "Rota: " + metreYaz(v.mesafe) +
                               ", yaklaşık " + Math.round(v.sure / 60) + " dk (trafiksiz).";
         }
-        rotaHaritaAc(yeni, bitisMerkez ? MERKEZ : null);
+        rotaHaritaAc(yeni, bitisMerkez ? MERKEZ : null, pencere);
     }, function(h){
-        if (not) not.textContent = "Rota hesaplanamadı (" + h + ").";
-        if (confirm("Rota hesaplanamadı: " + h + "\n\nMevcut sırayla açılsın mı?")) {
-            rotaHaritaAc(liste, bitisMerkez ? MERKEZ : null);
+        /* Direksiyon basindayken soru sorulmaz: ekrandaki siralamayla acilir,
+           en kisa tura gore duzenlenmedigi durum satirinda yazar. */
+        if (not) {
+            not.textContent = "Rota sunucusuna ulaşılamadı (" + h + "). " +
+                              "Duraklar EKRANDAKİ sırayla açıldı, en kısa tura göre düzenlenmedi.";
         }
+        rotaHaritaAc(liste, bitisMerkez ? MERKEZ : null, pencere);
     }, bitisMerkez);
 }
 
