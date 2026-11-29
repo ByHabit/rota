@@ -1365,6 +1365,9 @@ function listeSayfasiUret() {
 '    .konum-satir { display:none; align-items:center; gap:10px; margin-top:8px; }\n' +
 '    .konum-btn { padding:8px 12px; font-size:12px; font-weight:700; border-radius:6px; background:#152B24; border:1px solid #1F5240; color:#3DD68C; cursor:pointer; }\n' +
 '    .konum-not { font-size:11.5px; color:#8A97A8; }\n' +
+'    .rota-yedek-btn { display:block; margin:10px 0 0; padding:16px; border-radius:12px;\n' +
+'                      background:#1B5E20; border:1px solid #2E7D32; color:#A5D6A7;\n' +
+'                      font-size:16px; font-weight:700; text-align:center; text-decoration:none; }\n' +
 '\n' +
 '    /* Modal Pencereler */\n' +
 '    .modal-perde { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.75); z-index:100; align-items:center; justify-content:center; padding:16px; }\n' +
@@ -1412,6 +1415,7 @@ sekmeler +
 '            <button type="button" class="konum-btn" id="konumBtn" onclick="konumAl()">Uzaklık Hesapla</button>\n' +
 '            <span class="konum-not" id="konumNot"></span>\n' +
 '        </div>\n' +
+'        <div id="rotaYedek" style="display:none"></div>\n' +
 '    </div>\n' +
 '\n' +
 bolumler +
@@ -1694,19 +1698,79 @@ bolumler +
 '}\n' +
 '\n' +
 '/* Haritayi acar. Siralama zaten uygulanmis liste ile cagrilir. */\n' +
-'function rotaHaritaAc(liste, bitisNoktasi) {\n' +
-'    var SINIR = 10;\n' +
-'    if (liste.length > SINIR) {\n' +
-'        if (!confirm("Google Haritalar tek rotada en fazla " + SINIR + " durak alabiliyor.\\n\\n" +\n' +
-'                     "İlk " + SINIR + " durak açılacak, bitince tekrar Rotayı Aç de.\\n\\nDevam edilsin mi?")) { return; }\n' +
-'        liste = liste.slice(0, SINIR);\n' +
+'var ROTA_SINIR = 10;\n' +
+'\n' +
+'/* Durak siniri onayi. Dokunus aninda sorulmali: tarayici window.open\x27i yalnizca\n' +
+'   dokunustan hemen sonra aciyor, agdan donen bir cevabin icinde acmiyor. */\n' +
+'function rotaSinirOnayi(adet) {\n' +
+'    if (adet <= ROTA_SINIR) return true;\n' +
+'    return confirm("Google Haritalar tek rotada en fazla " + ROTA_SINIR + " durak alabiliyor.\\n\\n" +\n' +
+'                   "İlk " + ROTA_SINIR + " durak açılacak, bitince tekrar Rotayı Aç de.\\n\\nDevam edilsin mi?");\n' +
+'}\n' +
+'\n' +
+'/* Sekmeyi dokunus aninda acip icine bir bekleme yazisi koyar.\n' +
+'   OSRM cevabi gelince bu sekme Google Haritalar adresine yonlendirilir.\n' +
+'   Neden: tarayicilar window.open icin "gecici etkinlestirme" istiyor; Chrome\x27da\n' +
+'   ~5 sn, Safari\x27de ~1 sn. Yolda seyir halindeyken OSRM cevabi bundan gec gelince\n' +
+'   acilis sessizce engelleniyordu. */\n' +
+'function rotaPenceresiAc() {\n' +
+'    var p = null;\n' +
+'    try { p = window.open("", "_blank"); } catch (e) { p = null; }\n' +
+'    if (!p) return null;\n' +
+'    try {\n' +
+'        p.document.write("<!doctype html><meta name=\\"viewport\\" content=\\"width=device-width,initial-scale=1\\">" +\n' +
+'            "<title>Rota hazırlanıyor</title><body style=\\"margin:0;height:100vh;display:flex;" +\n' +
+'            "align-items:center;justify-content:center;background:#11151B;color:#E8EEF5;" +\n' +
+'            "font:600 17px system-ui,-apple-system,sans-serif;text-align:center\\">" +\n' +
+'            "<div>Rota hesaplanıyor...<br><span style=\\"font-weight:400;font-size:13px;opacity:.65\\">" +\n' +
+'            "Google Haritalar birkaç saniye içinde açılacak.</span></div>");\n' +
+'        p.document.close();\n' +
+'    } catch (e) { /* bazi tarayicilar yazmaya izin vermez, sorun degil */ }\n' +
+'    return p;\n' +
+'}\n' +
+'\n' +
+'/* Acik sekmeyi adrese yonlendirir. Sekme yoksa normal yoldan dener;\n' +
+'   o da engellenirse kullaniciya dokunulacak bir baglanti birakir. */\n' +
+'function rotaAdresineGit(url, pencere) {\n' +
+'    if (pencere && !pencere.closed) {\n' +
+'        try { pencere.location.href = url; return true; } catch (e) { /* asagi dus */ }\n' +
 '    }\n' +
+'    var y = null;\n' +
+'    try { y = window.open(url, "_blank"); } catch (e) { y = null; }\n' +
+'    if (y) return true;\n' +
+'    rotaYedekBaglanti(url);\n' +
+'    return false;\n' +
+'}\n' +
+'\n' +
+'/* Acilis engellendiginde: tek dokunusla acilacak buyuk bir baglanti goster.\n' +
+'   O dokunus yeni bir etkinlestirme sayildigi icin engellenmez. */\n' +
+'function rotaYedekBaglanti(url) {\n' +
+'    var kutu = document.getElementById("rotaYedek");\n' +
+'    if (!kutu) return;\n' +
+'    kutu.innerHTML = "";\n' +
+'    var a = document.createElement("a");\n' +
+'    a.className = "rota-yedek-btn";\n' +
+'    a.target = "_blank";\n' +
+'    a.rel = "noopener";\n' +
+'    a.href = url;\n' +
+'    a.textContent = "🗺 Rota hazır — açmak için dokun";\n' +
+'    kutu.appendChild(a);\n' +
+'    kutu.style.display = "block";\n' +
+'}\n' +
+'\n' +
+'function rotaYedegiGizle() {\n' +
+'    var kutu = document.getElementById("rotaYedek");\n' +
+'    if (kutu) { kutu.style.display = "none"; kutu.innerHTML = ""; }\n' +
+'}\n' +
+'\n' +
+'function rotaHaritaAc(liste, bitisNoktasi, pencere) {\n' +
+'    if (liste.length > ROTA_SINIR) { liste = liste.slice(0, ROTA_SINIR); }\n' +
 '    var koords = liste.map(function(item){ return item.o.enlem + "," + item.o.boylam; });\n' +
 '    if (bitisNoktasi && typeof bitisNoktasi.enlem === "number") {\n' +
 '        koords.push(bitisNoktasi.enlem + "," + bitisNoktasi.boylam);\n' +
 '    }\n' +
-'    /* Basta bos bolum: Maps baslangic olarak mevcut konumu kullanir. */\n' +
-'    window.open("https://www.google.com/maps/dir//" + koords.join("/") + "/data=!4m2!4m1!3e0", "_blank");\n' +
+'    /* Basta bos bolum: Maps baslangic olarak cihazin o anki konumunu kullanir. */\n' +
+'    rotaAdresineGit("https://www.google.com/maps/dir//" + koords.join("/") + "/data=!4m2!4m1!3e0", pencere);\n' +
 '}\n' +
 '\n' +
 '/* Yeni sirayi ekrandaki gunluk listeye de yazar ki numaralar ortussun. */\n' +
@@ -1754,7 +1818,10 @@ bolumler +
 '        return;\n' +
 '    }\n' +
 '\n' +
-'    if (tur === "mevcut") { rotaHaritaAc(liste, null); return; }\n' +
+'    rotaYedegiGizle();\n' +
+'    if (!rotaSinirOnayi(liste.length)) return;\n' +
+'\n' +
+'    if (tur === "mevcut") { rotaHaritaAc(liste, null, null); return; }\n' +
 '\n' +
 '    var merkezliTur = (tur === "dagit" || tur === "merkezdentopla");\n' +
 '    if (merkezliTur && !merkezVar()) {\n' +
@@ -1766,9 +1833,12 @@ bolumler +
 '        if (!merkezVar()) { alert("Merkez koordinatı tanımlı değil. Yönetim panelinden ekleyebilirsin."); return; }\n' +
 '    }\n' +
 '    if (liste.length === 1) {\n' +
-'        rotaHaritaAc(liste, (tur === "dagit") ? null : (merkezVar() ? MERKEZ : null));\n' +
+'        rotaHaritaAc(liste, (tur === "dagit") ? null : (merkezVar() ? MERKEZ : null), null);\n' +
 '        return;\n' +
 '    }\n' +
+'\n' +
+'    /* Sekme simdi aciliyor: OSRM cevabi gecikse de acilis engellenmesin. */\n' +
+'    var pencere = rotaPenceresiAc();\n' +
 '\n' +
 '    /* Baslangic, duraklar, bitis */\n' +
 '    var baslangic = (tur === "topla") ? { enlem: benimKonum.e, boylam: benimKonum.b } : MERKEZ;\n' +
@@ -1796,12 +1866,15 @@ bolumler +
 '            not.textContent = "Rota: " + metreYaz(v.mesafe) +\n' +
 '                              ", yaklaşık " + Math.round(v.sure / 60) + " dk (trafiksiz).";\n' +
 '        }\n' +
-'        rotaHaritaAc(yeni, bitisMerkez ? MERKEZ : null);\n' +
+'        rotaHaritaAc(yeni, bitisMerkez ? MERKEZ : null, pencere);\n' +
 '    }, function(h){\n' +
-'        if (not) not.textContent = "Rota hesaplanamadı (" + h + ").";\n' +
-'        if (confirm("Rota hesaplanamadı: " + h + "\\n\\nMevcut sırayla açılsın mı?")) {\n' +
-'            rotaHaritaAc(liste, bitisMerkez ? MERKEZ : null);\n' +
+'        /* Direksiyon basindayken soru sorulmaz: ekrandaki siralamayla acilir,\n' +
+'           en kisa tura gore duzenlenmedigi durum satirinda yazar. */\n' +
+'        if (not) {\n' +
+'            not.textContent = "Rota sunucusuna ulaşılamadı (" + h + "). " +\n' +
+'                              "Duraklar EKRANDAKİ sırayla açıldı, en kısa tura göre düzenlenmedi.";\n' +
 '        }\n' +
+'        rotaHaritaAc(liste, bitisMerkez ? MERKEZ : null, pencere);\n' +
 '    }, bitisMerkez);\n' +
 '}\n' +
 '\n' +
