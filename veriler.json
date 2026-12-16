@@ -86,6 +86,16 @@
             "boylam": 29.157274
         },
         {
+            "id": "omxq0p1g6d5",
+            "ad": "ÇEKMEKÖY ÇINAR ÖZEL BAKIMEVİ",
+            "mahalle": "ÇEKMEKÖY",
+            "mesafe": "39 KM",
+            "telefonlar": [],
+            "link": "https://maps.app.goo.gl/hFWKaLKKd3ydDb7s7",
+            "enlem": 41.047105,
+            "boylam": 29.240417
+        },
+        {
             "ad": "KADİR AKİF DABAN",
             "mahalle": "TUZLA YAYLA MAHALLESİ",
             "link": "https://maps.app.goo.gl/LnuUqnEvbEHv9pm68",
@@ -1605,16 +1615,6 @@
             "link": "https://maps.app.goo.gl/FCJUQ8D9SbkW1YiX8",
             "enlem": 40.829921,
             "boylam": 29.31527
-        },
-        {
-            "id": "omxq0p1g6d5",
-            "ad": "ÇEKMEKÖY ÇINAR ÖZEL BAKIMEVİ",
-            "mahalle": "ÇEKMEKÖY",
-            "mesafe": "39 KM",
-            "telefonlar": [],
-            "link": "https://maps.app.goo.gl/hFWKaLKKd3ydDb7s7",
-            "enlem": 41.047105,
-            "boylam": 29.240417
         }
     ],
     "guzergahlar": []
