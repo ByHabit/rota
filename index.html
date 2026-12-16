@@ -138,6 +138,9 @@
     .modal-btn { display:block; width:100%; padding:12px; margin-bottom:8px; border-radius:8px; font-size:14px; font-weight:700; text-decoration:none; text-align:center; font-family:inherit; border:none; cursor:pointer; }
     .btn-gmaps { background:#FFC400; color:#14181F; }
     .btn-yandex { background:#E63946; color:#FFF; }
+    .iceri-ozet { font-size:14px; color:#E8EDF3; line-height:1.6; text-align:left;
+                  margin:4px 0 14px; }
+    .iceri-uyari { font-size:12px; color:#FFC400; margin-top:10px; line-height:1.5; }
     .ayar-etiket { font-size:13px; color:#AAB6C4; margin:4px 0 10px; text-align:left; }
     .ayar-not { font-size:11px; color:#7E8A99; margin:4px 0 12px; text-align:left; line-height:1.5; }
     .ayar-sec { display:flex; align-items:center; gap:10px; width:100%; padding:13px 12px;
@@ -157,7 +160,7 @@
     <header>
         <div>
             <h1>Öğrenci <span>Rotaları</span></h1>
-            <div class="tarih">Son güncelleme: 16.12.2026 14:01</div>
+            <div class="tarih">Son güncelleme: 16.12.2026 17:46</div>
         </div>
         <div class="bas-dugmeler">
             <button type="button" class="yonetim-btn" onclick="ayarlariAc()">&#9881; Ayarlar</button>
@@ -1998,6 +2001,14 @@
 </div>
 
 <!-- Navigasyon Seçim Penceresi -->
+<div class="modal-perde" id="iceriModal" onclick="if(event.target===this) gelenListeyiKapat()">
+    <div class="modal-kutu">
+        <div class="modal-baslik">Paylaşılan Liste</div>
+        <div class="iceri-ozet" id="iceriOzet"></div>
+        <button class="modal-btn btn-yesil" id="iceriEkleBtn" onclick="gelenListeyiEkle()">Listeyi Ekle</button>
+        <button class="modal-btn btn-kapat" onclick="gelenListeyiKapat()">Vazgeç</button>
+    </div>
+</div>
 <div class="modal-perde" id="ayarModal" onclick="modalKapat(event, 'ayarModal')">
     <div class="modal-kutu">
         <div class="modal-baslik">Ayarlar</div>
@@ -2816,6 +2827,114 @@ function yerelPaylas() {
     if (navigator.share) { navigator.share({ title: L.ad, text: metin }).catch(function(){}); }
     else { window.open("https://wa.me/?text=" + encodeURIComponent(metin), "_blank"); }
 }
+/* ---------- Listeyi link olarak paylasma ----------
+   Linkin icinde yalnizca liste adi ve ogrenci kimlikleri var; isim, telefon,
+   adres gitmiyor. Karsi taraf zaten ayni ogrenci listesini goruyor. */
+function yerelLinkUret() {
+    if (aktifYerel < 0) return "";
+    var L = yerelListeler[aktifYerel];
+    var idler = [];
+    for (var i = 0; i < L.uyeler.length; i++) {
+        if (ogrBul(L.uyeler[i])) idler.push(L.uyeler[i]);
+    }
+    if (!idler.length) return "";
+    /* Yuk adres cengelinde (#) duruyor: sunucuya gitmiyor ve ?v= yenileme
+       sayacini bozmuyor. */
+    return location.origin + location.pathname +
+           "#liste=" + encodeURIComponent(L.ad) + "&d=" + idler.join(".");
+}
+
+function yerelLinkPaylas() {
+    var url = yerelLinkUret();
+    if (!url) { alert("Listede paylaşılacak durak yok."); return; }
+    var L = yerelListeler[aktifYerel];
+    var adet = url.split("&d=")[1].split(".").length;
+    var metin = L.ad + " (" + adet + " durak)\n" +
+                "Linke dokununca liste bu sırayla senin telefonuna eklenir:\n" + url;
+    if (navigator.share) {
+        navigator.share({ title: L.ad, text: metin }).catch(function(){});
+    } else {
+        window.open("https://wa.me/?text=" + encodeURIComponent(metin), "_blank");
+    }
+}
+
+/* ---------- Gelen linki karsilama ---------- */
+var gelenListe = null;
+
+function gelenListeyiCoz() {
+    var h = location.hash || "";
+    if (h.charAt(0) === "#") { h = h.slice(1); }
+    if (h.indexOf("liste=") < 0) return null;
+    var ad = "", dizi = [];
+    var parcalar = h.split("&");
+    for (var i = 0; i < parcalar.length; i++) {
+        var p = parcalar[i];
+        if (p.indexOf("liste=") === 0) {
+            try { ad = decodeURIComponent(p.slice(6)); } catch (e) { ad = p.slice(6); }
+        } else if (p.indexOf("d=") === 0) {
+            dizi = p.slice(2).split(".");
+        }
+    }
+    var temiz = [];
+    for (var j = 0; j < dizi.length; j++) {
+        if (dizi[j]) temiz.push(dizi[j]);
+    }
+    ad = ad.replace(/^\s+|\s+$/g, "");
+    if (!temiz.length) return null;
+    return { ad: ad || "Paylaşılan liste", idler: temiz };
+}
+
+function cengeliTemizle() {
+    /* Yenilendiginde ayni soru tekrar cikmasin */
+    try { history.replaceState(null, "", location.pathname + location.search); }
+    catch (e) { location.hash = ""; }
+}
+
+function yerelAdVarMi(ad) {
+    for (var i = 0; i < yerelListeler.length; i++) {
+        if (yerelListeler[i].ad === ad) return true;
+    }
+    return false;
+}
+
+function gelenListeyiKontrolEt() {
+    var g = gelenListeyiCoz();
+    if (!g) return;
+    var bulunan = [], eksik = 0;
+    for (var i = 0; i < g.idler.length; i++) {
+        if (ogrBul(g.idler[i])) { bulunan.push(g.idler[i]); } else { eksik++; }
+    }
+    gelenListe = { ad: g.ad, uyeler: bulunan };
+    var h = "<b>" + kacis(g.ad) + "</b><br>" + bulunan.length + " durak eklenecek.";
+    if (eksik > 0) {
+        h += '<div class="iceri-uyari">' + eksik + " öğrenci bu telefonda bulunamadı. " +
+             "Üstteki &#8635; Yenile düğmesine basıp linke tekrar dokun.</div>";
+    }
+    if (!bulunan.length) {
+        h += '<div class="iceri-uyari">Hiçbir durak eşleşmedi, liste eklenemiyor.</div>';
+    }
+    document.getElementById("iceriOzet").innerHTML = h;
+    document.getElementById("iceriEkleBtn").style.display = bulunan.length ? "block" : "none";
+    document.getElementById("iceriModal").style.display = "flex";
+}
+
+function gelenListeyiEkle() {
+    if (!gelenListe || !gelenListe.uyeler.length) return;
+    var ad = gelenListe.ad, k = 2;
+    while (yerelAdVarMi(ad)) { ad = gelenListe.ad + " (" + k + ")"; k++; }
+    yerelListeler.push({ ad: ad, uyeler: gelenListe.uyeler.slice(0) });
+    yerelKaydet();
+    var yeniSira = yerelListeler.length - 1;
+    gelenListeyiKapat();
+    yerelSec(yeniSira);
+}
+
+function gelenListeyiKapat() {
+    var m = document.getElementById("iceriModal");
+    if (m) m.style.display = "none";
+    gelenListe = null;
+    cengeliTemizle();
+}
 function siralaAcKapa() { var k = document.getElementById("siralaKutu"); if(k) k.style.display = (k.style.display === "block") ? "none" : "block"; }
 /* Listeyi en kisa tura gore dizer, harita acmaz. */
 var merkezYolMesafesi = {};
@@ -2926,6 +3045,7 @@ function yerelCiz() {
             '<button class="rota-harita-btn" onclick="rotaMenuAc(\'bolum-yerel\')">&#128506; Rotayı Aç</button></div>';
     h += '<div class="yerel-arac">' +
          '<button class="arac-btn vurgu" onclick="yerelPaylas()">Paylaş</button>' +
+         '<button class="arac-btn" onclick="yerelLinkPaylas()">&#128279; Link Gönder</button>' +
          '<button class="arac-btn" onclick="durakListesiPaylas()">Durak Sırası</button>' +
          (L.uyeler.length > 1 ? '<button class="arac-btn" onclick="siralaAcKapa()">Sırala</button>' : "") +
          '<button class="arac-btn" onclick="yerelAdDegistir()">Ad Değiştir</button>' +
@@ -3045,6 +3165,7 @@ if (aramaKutu) {
     aramaKutu.onkeydown = function(e){ if(e.keyCode===27) aramaTemizle(); if(e.keyCode===13) aramaKutu.blur(); };
 }
 yerelYukle(); sekmeleriCiz(); mahalleFiltreleriniKur(); filtrele(); tikleriYukle();
+gelenListeyiKontrolEt();
 </script>
 </body>
 </html>
