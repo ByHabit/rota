@@ -252,8 +252,22 @@ function listeSayfasiUret() {
 '<meta http-equiv="Pragma" content="no-cache">\n' +
 '<meta name="apple-mobile-web-app-capable" content="yes">\n' +
 '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n' +
-'<meta name="theme-color" content="#12161C">\n' +
+'<meta name="theme-color" content="#0E131A">\n' +
+'<link rel="manifest" href="./manifest.json">\n' +
+'<link rel="icon" type="image/png" sizes="192x192" href="./ikon-192.png">\n' +
+'<link rel="apple-touch-icon" href="./apple-touch-icon.png">\n' +
+'<meta name="apple-mobile-web-app-title" content="Rotalar">\n' +
 '<title>Öğrenci Rotaları</title>\n' +
+'<script>\n' +
+'/* Kurulum olayi sayfanin alt kismindaki script yuklenmeden once gelebiliyor,\n' +
+'   bu yuzden burada, en basta yakalaniyor. */\n' +
+'window.__kurulumOlayi = null;\n' +
+'window.addEventListener("beforeinstallprompt", function (e) {\n' +
+'    e.preventDefault();\n' +
+'    window.__kurulumOlayi = e;\n' +
+'    if (window.kurulumDurumunuTazele) window.kurulumDurumunuTazele();\n' +
+'});\n' +
+'<\/script>\n' +
 '<style>\n' +
 '    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }\n' +
 '    html, body { overflow-x:visible; overscroll-behavior-y:contain; }\n' +
@@ -384,6 +398,11 @@ function listeSayfasiUret() {
 '    .modal-btn { display:block; width:100%; padding:12px; margin-bottom:8px; border-radius:8px; font-size:14px; font-weight:700; text-decoration:none; text-align:center; font-family:inherit; border:none; cursor:pointer; }\n' +
 '    .btn-gmaps { background:#FFC400; color:#14181F; }\n' +
 '    .btn-yandex { background:#E63946; color:#FFF; }\n' +
+'    .kur-btn { border-color:#2E7D32 !important; color:#A5D6A7 !important; }\n' +
+'    .kur-yonerge { font-size:13.5px; color:#E8EDF3; line-height:1.75; text-align:left; margin:4px 0 14px; }\n' +
+'    .kur-yonerge ol { margin:8px 0 0; padding-left:22px; }\n' +
+'    .kur-yonerge li { margin-bottom:7px; }\n' +
+'    .kur-yonerge .ipuc { display:block; margin-top:12px; font-size:12px; color:#8A97A8; }\n' +
 '    .iceri-ozet { font-size:14px; color:#E8EDF3; line-height:1.6; text-align:left;\n' +
 '                  margin:4px 0 14px; }\n' +
 '    .iceri-uyari { font-size:12px; color:#FFC400; margin-top:10px; line-height:1.5; }\n' +
@@ -409,6 +428,7 @@ function listeSayfasiUret() {
 '            <div class="tarih">Son güncelleme: ' + htmlKacis(tarih) + '</div>\n' +
 '        </div>\n' +
 '        <div class="bas-dugmeler">\n' +
+'            <button type="button" class="yonetim-btn kur-btn" id="kurBtn" onclick="anaEkranaEkle()" style="display:none">&#128241; Ana Ekrana Ekle</button>\n' +
 '            <button type="button" class="yonetim-btn" onclick="ayarlariAc()">&#9881; Ayarlar</button>\n' +
 '            <a class="yonetim-btn" href="./mahalle.html">&#128506; Mahalle</a>\n' +
 '            <a class="yonetim-btn" href="./yonetim.html">&#128736; Yönetim</a>\n' +
@@ -450,6 +470,13 @@ bolumler +
 '</div>\n' +
 '\n' +
 '<!-- Navigasyon Seçim Penceresi -->\n' +
+'<div class="modal-perde" id="kurModal" onclick="modalKapat(event, \'kurModal\')">\n' +
+'    <div class="modal-kutu">\n' +
+'        <div class="modal-baslik">Ana Ekrana Ekle</div>\n' +
+'        <div class="kur-yonerge" id="kurYonerge"></div>\n' +
+'        <button class="modal-btn btn-kapat" onclick="document.getElementById(\'kurModal\').style.display=\'none\'">Kapat</button>\n' +
+'    </div>\n' +
+'</div>\n' +
 '<div class="modal-perde" id="iceriModal" onclick="if(event.target===this) gelenListeyiKapat()">\n' +
 '    <div class="modal-kutu">\n' +
 '        <div class="modal-baslik">Paylaşılan Liste</div>\n' +
@@ -559,6 +586,93 @@ bolumler +
 '\n' +
 'function modalKapat(e, id) {\n' +
 '    if (e.target.id === id) { document.getElementById(id).style.display = "none"; }\n' +
+'}\n' +
+'\n' +
+'/* ---------- Ana ekrana ekleme ----------\n' +
+'   Android (Chrome, Samsung Internet, Edge): beforeinstallprompt ile tek dokunus.\n' +
+'   iPhone: Safari boyle bir API vermiyor, elle yapilacak adimlar gosteriliyor. */\n' +
+'function uygulamaKipiMi() {\n' +
+'    if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;\n' +
+'    return navigator.standalone === true;\n' +
+'}\n' +
+'\n' +
+'function iosMu() {\n' +
+'    if (/iPad|iPhone|iPod/.test(navigator.userAgent)) return true;\n' +
+'    /* iPadOS kendini masaustu Safari gibi tanitiyor */\n' +
+'    return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;\n' +
+'}\n' +
+'\n' +
+'var kuruldu = false;\n' +
+'\n' +
+'function kurulumDurumunuTazele() {\n' +
+'    var b = document.getElementById("kurBtn");\n' +
+'    if (!b) return;\n' +
+'    /* Kurulumdan sonra ayni sekme hala tarayici kipinde kalabiliyor;\n' +
+'       o yuzden display-mode yaninda kendi bayragimiza da bakiyoruz. */\n' +
+'    b.style.display = (uygulamaKipiMi() || kuruldu) ? "none" : "inline-block";\n' +
+'}\n' +
+'\n' +
+'function anaEkranaEkle() {\n' +
+'    var olay = window.__kurulumOlayi;\n' +
+'    if (olay && olay.prompt) {\n' +
+'        /* Chromium: tarayicinin kendi kurulum penceresi acilir */\n' +
+'        olay.prompt();\n' +
+'        if (olay.userChoice && olay.userChoice.then) {\n' +
+'            olay.userChoice.then(function (sonuc) {\n' +
+'                if (sonuc && sonuc.outcome === "accepted") {\n' +
+'                    window.__kurulumOlayi = null;\n' +
+'                    kuruldu = true;\n' +
+'                    kurulumDurumunuTazele();\n' +
+'                }\n' +
+'            }).catch(function () {});\n' +
+'        }\n' +
+'        return;\n' +
+'    }\n' +
+'    kurulumYonergesiGoster();\n' +
+'}\n' +
+'\n' +
+'function kurulumYonergesiGoster() {\n' +
+'    var h;\n' +
+'    if (iosMu()) {\n' +
+'        h = "iPhone ve iPad\x27te tarayıcı bu işi kendisi yapamıyor; Apple izin vermiyor. " +\n' +
+'            "Üç adımda sen ekleyebilirsin:" +\n' +
+'            "<ol>" +\n' +
+'            "<li><b>Paylaş</b> simgesine dokun — yukarı ok çıkan kare. Safari\x27de ekranın " +\n' +
+'            "<b>altında</b>, Chrome\x27da <b>sağ üstte</b>.</li>" +\n' +
+'            "<li>Açılan listeyi yukarı kaydır, <b>Ana Ekrana Ekle</b>\x27ye dokun.</li>" +\n' +
+'            "<li>Sağ üstteki <b>Ekle</b>\x27ye dokun.</li>" +\n' +
+'            "</ol>" +\n' +
+'            "<span class=\\"ipuc\\">Sayfa normal tarayıcı sekmesinde açık olmalı. " +\n' +
+'            "WhatsApp\x27tan gelen linke dokunduysan sayfa WhatsApp\x27ın içinde açılmış olabilir; " +\n' +
+'            "o zaman Paylaş menüsünde bu seçenek çıkmaz. Önce &#8943; menüsünden " +\n' +
+'            "<b>Tarayıcıda aç</b> de.</span>";\n' +
+'    } else {\n' +
+'        h = "Tarayıcın henüz kurulum teklifi vermedi. Elle ekleyebilirsin:" +\n' +
+'            "<ol>" +\n' +
+'            "<li>Sağ üstteki <b>&#8942;</b> menüsünü aç.</li>" +\n' +
+'            "<li><b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b> satırına dokun.</li>" +\n' +
+'            "<li>Çıkan kutuda <b>Ekle</b> de.</li>" +\n' +
+'            "</ol>" +\n' +
+'            "<span class=\\"ipuc\\">Seçeneği hiç bulamıyorsan sayfa muhtemelen bir uygulamanın " +\n' +
+'            "içindeki tarayıcıda açık. Menüden <b>Chrome\x27da aç</b> deyip tekrar dene. " +\n' +
+'            "Sayfayı birkaç saniye kullandıktan sonra düğmeye basmak da işe yarayabilir.</span>";\n' +
+'    }\n' +
+'    document.getElementById("kurYonerge").innerHTML = h;\n' +
+'    document.getElementById("kurModal").style.display = "flex";\n' +
+'}\n' +
+'\n' +
+'window.addEventListener("appinstalled", function () {\n' +
+'    window.__kurulumOlayi = null;\n' +
+'    kuruldu = true;\n' +
+'    kurulumDurumunuTazele();\n' +
+'});\n' +
+'\n' +
+'/* Onbellek yapmayan bir servis calisani: kurulum sarti icin gerekli,\n' +
+'   Yenile dugmesinin taze veri cekmesine dokunmuyor. */\n' +
+'if ("serviceWorker" in navigator) {\n' +
+'    window.addEventListener("load", function () {\n' +
+'        navigator.serviceWorker.register("./sw.js").catch(function () {});\n' +
+'    });\n' +
 '}\n' +
 '\n' +
 '/* ---------- Harita uygulamasi secimi ---------- */\n' +
@@ -1520,6 +1634,7 @@ bolumler +
 '}\n' +
 'yerelYukle(); sekmeleriCiz(); mahalleFiltreleriniKur(); filtrele(); tikleriYukle();\n' +
 'gelenListeyiKontrolEt();\n' +
+'kurulumDurumunuTazele();\n' +
 '<\/script>\n' +
 '</body>\n' +
 '</html>';
