@@ -96,6 +96,16 @@
             "boylam": 29.240417
         },
         {
+            "id": "omxvnfixx7",
+            "ad": "SAMANDIRA ÖZEL ÇINARALTI ENGELLİ BAKIM MERKEZİ",
+            "mahalle": "SAMANDIRA",
+            "mesafe": "24 KM",
+            "telefonlar": [],
+            "link": "https://maps.app.goo.gl/y8uBZvVx16CHhXaK7",
+            "enlem": 40.97898263762716,
+            "boylam": 29.217597632191463
+        },
+        {
             "ad": "KADİR AKİF DABAN",
             "mahalle": "TUZLA YAYLA MAHALLESİ",
             "link": "https://maps.app.goo.gl/LnuUqnEvbEHv9pm68",
@@ -1255,25 +1265,6 @@
             ]
         },
         {
-            "id": "omtd4e20cp",
-            "ad": "Özel Çınaraltı Engelli Bakım Merkezi",
-            "mahalle": "Samandıra",
-            "mesafe": "24 KM",
-            "telefonlar": [
-                {
-                    "etiket": "",
-                    "numara": "0 216 311 04 55"
-                },
-                {
-                    "etiket": "",
-                    "numara": "0 216 311 04 56"
-                }
-            ],
-            "link": "https://maps.app.goo.gl/L3s1oeUaBwkqtTw98",
-            "enlem": 40.978986455009164,
-            "boylam": 29.21760505036953
-        },
-        {
             "id": "omtgyv28yrq",
             "ad": "ALPER DEMİR",
             "mahalle": "TUZLA YAYLA MAHALLESİ",
@@ -1630,16 +1621,6 @@
             "link": "https://maps.app.goo.gl/jboBLYQmPoXZvMqLA",
             "enlem": 40.832146,
             "boylam": 29.304934
-        },
-        {
-            "id": "omxvnfixx7",
-            "ad": "SAMANDIRA ÖZEL ÇINARALTI ENGELLİ BAKIM MERKEZİ",
-            "mahalle": "SAMANDIRA",
-            "mesafe": "24 KM",
-            "telefonlar": [],
-            "link": "https://maps.app.goo.gl/y8uBZvVx16CHhXaK7",
-            "enlem": 40.97898263762716,
-            "boylam": 29.217597632191463
         }
     ],
     "guzergahlar": []
