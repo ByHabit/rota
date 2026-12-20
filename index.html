@@ -7,8 +7,22 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#12161C">
+<meta name="theme-color" content="#0E131A">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./ikon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Rotalar">
 <title>Öğrenci Rotaları</title>
+<script>
+/* Kurulum olayi sayfanin alt kismindaki script yuklenmeden once gelebiliyor,
+   bu yuzden burada, en basta yakalaniyor. */
+window.__kurulumOlayi = null;
+window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    window.__kurulumOlayi = e;
+    if (window.kurulumDurumunuTazele) window.kurulumDurumunuTazele();
+});
+</script>
 <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body { overflow-x:visible; overscroll-behavior-y:contain; }
@@ -139,6 +153,11 @@
     .modal-btn { display:block; width:100%; padding:12px; margin-bottom:8px; border-radius:8px; font-size:14px; font-weight:700; text-decoration:none; text-align:center; font-family:inherit; border:none; cursor:pointer; }
     .btn-gmaps { background:#FFC400; color:#14181F; }
     .btn-yandex { background:#E63946; color:#FFF; }
+    .kur-btn { border-color:#2E7D32 !important; color:#A5D6A7 !important; }
+    .kur-yonerge { font-size:13.5px; color:#E8EDF3; line-height:1.75; text-align:left; margin:4px 0 14px; }
+    .kur-yonerge ol { margin:8px 0 0; padding-left:22px; }
+    .kur-yonerge li { margin-bottom:7px; }
+    .kur-yonerge .ipuc { display:block; margin-top:12px; font-size:12px; color:#8A97A8; }
     .iceri-ozet { font-size:14px; color:#E8EDF3; line-height:1.6; text-align:left;
                   margin:4px 0 14px; }
     .iceri-uyari { font-size:12px; color:#FFC400; margin-top:10px; line-height:1.5; }
@@ -161,9 +180,10 @@
     <header>
         <div>
             <h1>Öğrenci <span>Rotaları</span></h1>
-            <div class="tarih">Son güncelleme: 20.12.2026 11:19</div>
+            <div class="tarih">Son güncelleme: 20.12.2026 11:35</div>
         </div>
         <div class="bas-dugmeler">
+            <button type="button" class="yonetim-btn kur-btn" id="kurBtn" onclick="anaEkranaEkle()" style="display:none">&#128241; Ana Ekrana Ekle</button>
             <button type="button" class="yonetim-btn" onclick="ayarlariAc()">&#9881; Ayarlar</button>
             <a class="yonetim-btn" href="./mahalle.html">&#128506; Mahalle</a>
             <a class="yonetim-btn" href="./yonetim.html">&#128736; Yönetim</a>
@@ -2019,6 +2039,13 @@
 </div>
 
 <!-- Navigasyon Seçim Penceresi -->
+<div class="modal-perde" id="kurModal" onclick="modalKapat(event, 'kurModal')">
+    <div class="modal-kutu">
+        <div class="modal-baslik">Ana Ekrana Ekle</div>
+        <div class="kur-yonerge" id="kurYonerge"></div>
+        <button class="modal-btn btn-kapat" onclick="document.getElementById('kurModal').style.display='none'">Kapat</button>
+    </div>
+</div>
 <div class="modal-perde" id="iceriModal" onclick="if(event.target===this) gelenListeyiKapat()">
     <div class="modal-kutu">
         <div class="modal-baslik">Paylaşılan Liste</div>
@@ -2128,6 +2155,93 @@ function telefonlariAl(o) {
 
 function modalKapat(e, id) {
     if (e.target.id === id) { document.getElementById(id).style.display = "none"; }
+}
+
+/* ---------- Ana ekrana ekleme ----------
+   Android (Chrome, Samsung Internet, Edge): beforeinstallprompt ile tek dokunus.
+   iPhone: Safari boyle bir API vermiyor, elle yapilacak adimlar gosteriliyor. */
+function uygulamaKipiMi() {
+    if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;
+    return navigator.standalone === true;
+}
+
+function iosMu() {
+    if (/iPad|iPhone|iPod/.test(navigator.userAgent)) return true;
+    /* iPadOS kendini masaustu Safari gibi tanitiyor */
+    return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+}
+
+var kuruldu = false;
+
+function kurulumDurumunuTazele() {
+    var b = document.getElementById("kurBtn");
+    if (!b) return;
+    /* Kurulumdan sonra ayni sekme hala tarayici kipinde kalabiliyor;
+       o yuzden display-mode yaninda kendi bayragimiza da bakiyoruz. */
+    b.style.display = (uygulamaKipiMi() || kuruldu) ? "none" : "inline-block";
+}
+
+function anaEkranaEkle() {
+    var olay = window.__kurulumOlayi;
+    if (olay && olay.prompt) {
+        /* Chromium: tarayicinin kendi kurulum penceresi acilir */
+        olay.prompt();
+        if (olay.userChoice && olay.userChoice.then) {
+            olay.userChoice.then(function (sonuc) {
+                if (sonuc && sonuc.outcome === "accepted") {
+                    window.__kurulumOlayi = null;
+                    kuruldu = true;
+                    kurulumDurumunuTazele();
+                }
+            }).catch(function () {});
+        }
+        return;
+    }
+    kurulumYonergesiGoster();
+}
+
+function kurulumYonergesiGoster() {
+    var h;
+    if (iosMu()) {
+        h = "iPhone ve iPad'te tarayıcı bu işi kendisi yapamıyor; Apple izin vermiyor. " +
+            "Üç adımda sen ekleyebilirsin:" +
+            "<ol>" +
+            "<li><b>Paylaş</b> simgesine dokun — yukarı ok çıkan kare. Safari'de ekranın " +
+            "<b>altında</b>, Chrome'da <b>sağ üstte</b>.</li>" +
+            "<li>Açılan listeyi yukarı kaydır, <b>Ana Ekrana Ekle</b>'ye dokun.</li>" +
+            "<li>Sağ üstteki <b>Ekle</b>'ye dokun.</li>" +
+            "</ol>" +
+            "<span class=\"ipuc\">Sayfa normal tarayıcı sekmesinde açık olmalı. " +
+            "WhatsApp'tan gelen linke dokunduysan sayfa WhatsApp'ın içinde açılmış olabilir; " +
+            "o zaman Paylaş menüsünde bu seçenek çıkmaz. Önce &#8943; menüsünden " +
+            "<b>Tarayıcıda aç</b> de.</span>";
+    } else {
+        h = "Tarayıcın henüz kurulum teklifi vermedi. Elle ekleyebilirsin:" +
+            "<ol>" +
+            "<li>Sağ üstteki <b>&#8942;</b> menüsünü aç.</li>" +
+            "<li><b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b> satırına dokun.</li>" +
+            "<li>Çıkan kutuda <b>Ekle</b> de.</li>" +
+            "</ol>" +
+            "<span class=\"ipuc\">Seçeneği hiç bulamıyorsan sayfa muhtemelen bir uygulamanın " +
+            "içindeki tarayıcıda açık. Menüden <b>Chrome'da aç</b> deyip tekrar dene. " +
+            "Sayfayı birkaç saniye kullandıktan sonra düğmeye basmak da işe yarayabilir.</span>";
+    }
+    document.getElementById("kurYonerge").innerHTML = h;
+    document.getElementById("kurModal").style.display = "flex";
+}
+
+window.addEventListener("appinstalled", function () {
+    window.__kurulumOlayi = null;
+    kuruldu = true;
+    kurulumDurumunuTazele();
+});
+
+/* Onbellek yapmayan bir servis calisani: kurulum sarti icin gerekli,
+   Yenile dugmesinin taze veri cekmesine dokunmuyor. */
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js").catch(function () {});
+    });
 }
 
 /* ---------- Harita uygulamasi secimi ---------- */
@@ -3089,6 +3203,7 @@ if (aramaKutu) {
 }
 yerelYukle(); sekmeleriCiz(); mahalleFiltreleriniKur(); filtrele(); tikleriYukle();
 gelenListeyiKontrolEt();
+kurulumDurumunuTazele();
 </script>
 </body>
 </html>
