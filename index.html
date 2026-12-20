@@ -133,6 +133,7 @@
     .modal-perde { display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.75); z-index:100; align-items:center; justify-content:center; padding:16px; }
     .modal-kutu { background:#1B212A; border:1px solid #333D4B; border-radius:12px; max-width:360px; width:100%; padding:20px; text-align:center; }
     .modal-baslik { font-size:15px; font-weight:700; margin-bottom:14px; }
+    .rota-alt { display:block; font-size:11px; font-weight:400; opacity:.72; margin-top:3px; }
     .rota-durum { display:none; font-size:12.5px; color:#8A97A8; text-align:center;
                   margin:-6px 0 14px 0; line-height:1.5; }
     .modal-btn { display:block; width:100%; padding:12px; margin-bottom:8px; border-radius:8px; font-size:14px; font-weight:700; text-decoration:none; text-align:center; font-family:inherit; border:none; cursor:pointer; }
@@ -160,7 +161,7 @@
     <header>
         <div>
             <h1>Öğrenci <span>Rotaları</span></h1>
-            <div class="tarih">Son güncelleme: 20.12.2026 11:05</div>
+            <div class="tarih">Son güncelleme: 20.12.2026 11:19</div>
         </div>
         <div class="bas-dugmeler">
             <button type="button" class="yonetim-btn" onclick="ayarlariAc()">&#9881; Ayarlar</button>
@@ -2041,10 +2042,8 @@
     <div class="modal-kutu">
         <div class="modal-baslik">Rotayı Nasıl Kuralım?</div>
         <div class="rota-durum" id="rotaDurumNot"></div>
-        <button class="modal-btn btn-yesil" onclick="rotaCalistir('topla')">🚌 Buradan Topla &rarr; Merkeze</button>
-        <button class="modal-btn btn-apple" onclick="rotaCalistir('dagit')">🏫 Merkezden Dağıt</button>
-        <button class="modal-btn btn-apple" onclick="rotaCalistir('merkezdentopla')">🔄 Merkezden Çık, Topla, Merkeze Dön</button>
-        <button class="modal-btn btn-gmaps" onclick="rotaCalistir('mevcut')">Mevcut Sırayla Aç</button>
+        <button class="modal-btn btn-gmaps" onclick="rotaCalistir('mevcut')">&#128663; Mevcut Sırayla Aç<span class="rota-alt">Senin konumundan başlar, sürüş için</span></button>
+        <button class="modal-btn btn-yesil" onclick="rotaCalistir('sure')">&#9201; Süre Hesabı — İlk Duraktan<span class="rota-alt">Senin konumun hesaba katılmaz</span></button>
         <button class="modal-btn btn-kapat" onclick="document.getElementById('rotaModal').style.display='none'">Vazgeç</button>
     </div>
 </div>
@@ -2364,27 +2363,6 @@ function rotaSinirOnayi(adet) {
                    "İlk " + ROTA_SINIR + " durak açılacak, bitince tekrar Rotayı Aç de.\n\nDevam edilsin mi?");
 }
 
-/* Sekmeyi dokunus aninda acip icine bir bekleme yazisi koyar.
-   OSRM cevabi gelince bu sekme Google Haritalar adresine yonlendirilir.
-   Neden: tarayicilar window.open icin "gecici etkinlestirme" istiyor; Chrome'da
-   ~5 sn, Safari'de ~1 sn. Yolda seyir halindeyken OSRM cevabi bundan gec gelince
-   acilis sessizce engelleniyordu. */
-function rotaPenceresiAc() {
-    var p = null;
-    try { p = window.open("", "_blank"); } catch (e) { p = null; }
-    if (!p) return null;
-    try {
-        p.document.write("<!doctype html><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
-            "<title>Rota hazırlanıyor</title><body style=\"margin:0;height:100vh;display:flex;" +
-            "align-items:center;justify-content:center;background:#11151B;color:#E8EEF5;" +
-            "font:600 17px system-ui,-apple-system,sans-serif;text-align:center\">" +
-            "<div>Rota hesaplanıyor...<br><span style=\"font-weight:400;font-size:13px;opacity:.65\">" +
-            "Google Haritalar birkaç saniye içinde açılacak.</span></div>");
-        p.document.close();
-    } catch (e) { /* bazi tarayicilar yazmaya izin vermez, sorun degil */ }
-    return p;
-}
-
 /* Acik sekmeyi adrese yonlendirir. Sekme yoksa normal yoldan dener;
    o da engellenirse kullaniciya dokunulacak bir baglanti birakir. */
 function rotaAdresineGit(url, pencere) {
@@ -2419,28 +2397,17 @@ function rotaYedegiGizle() {
     if (kutu) { kutu.style.display = "none"; kutu.innerHTML = ""; }
 }
 
-function rotaHaritaAc(liste, bitisNoktasi, pencere) {
+function rotaHaritaAc(liste, bitisNoktasi, pencere, konumsuz) {
     if (liste.length > ROTA_SINIR) { liste = liste.slice(0, ROTA_SINIR); }
     var koords = liste.map(function(item){ return item.o.enlem + "," + item.o.boylam; });
     if (bitisNoktasi && typeof bitisNoktasi.enlem === "number") {
         koords.push(bitisNoktasi.enlem + "," + bitisNoktasi.boylam);
     }
-    /* Basta bos bolum: Maps baslangic olarak cihazin o anki konumunu kullanir. */
-    rotaAdresineGit("https://www.google.com/maps/dir//" + koords.join("/") + "/data=!4m2!4m1!3e0", pencere);
-}
-
-/* Yeni sirayi ekrandaki gunluk listeye de yazar ki numaralar ortussun. */
-function rotaSirasiniUygula(liste) {
-    if (aktifYerel < 0) return;
-    if (seciliRotaBolumId && seciliRotaBolumId !== "bolum-yerel") return;
-    var yeniSira = [];
-    for (var y = 0; y < liste.length; y++) { yeniSira.push(liste[y].o.id); }
-    var eskiler = yerelListeler[aktifYerel].uyeler;
-    for (var e2 = 0; e2 < eskiler.length; e2++) {
-        if (yeniSira.indexOf(eskiler[e2]) === -1) { yeniSira.push(eskiler[e2]); }
-    }
-    yerelListeler[aktifYerel].uyeler = yeniSira;
-    yerelKaydet(); yerelCiz(); filtrele();
+    /* Adresin basindaki bos bolum (dir//) Maps'e "baslangic cihazin konumu" der.
+       konumsuz=true ise o bolumu koymuyoruz: ilk durak baslangic olur, Maps
+       onizleme kipinde acilir ve listenin toplam suresi ekranda gorunur. */
+    var bas = konumsuz ? "https://www.google.com/maps/dir/" : "https://www.google.com/maps/dir//";
+    rotaAdresineGit(bas + koords.join("/") + "/data=!4m2!4m1!3e0", pencere);
 }
 
 function merkezVar() { return MERKEZ && typeof MERKEZ.enlem === "number"; }
@@ -2477,61 +2444,19 @@ function rotaCalistir(tur) {
     rotaYedegiGizle();
     if (!rotaSinirOnayi(liste.length)) return;
 
-    if (tur === "mevcut") { rotaHaritaAc(liste, null, null); return; }
-
-    var merkezliTur = (tur === "dagit" || tur === "merkezdentopla");
-    if (merkezliTur && !merkezVar()) {
-        alert("Merkez koordinatı tanımlı değil. Yönetim panelinden ekleyebilirsin.");
-        return;
-    }
-    if (tur === "topla") {
-        if (!benimKonum) { alert("Önce yukarıdaki Konum düğmesine basıp konumunuzu alın."); return; }
-        if (!merkezVar()) { alert("Merkez koordinatı tanımlı değil. Yönetim panelinden ekleyebilirsin."); return; }
-    }
-    if (liste.length === 1) {
-        rotaHaritaAc(liste, (tur === "dagit") ? null : (merkezVar() ? MERKEZ : null), null);
+    if (tur === "sure") {
+        /* Konum hesaba katilmadan, listedeki sirayla. Ilk durak baslangic olur,
+           boylece baska bir soforun yolu icin toplam sure gorulebiliyor. */
+        rotaHaritaAc(liste, null, null, true);
+        var n1 = document.getElementById("konumNot");
+        if (n1) {
+            n1.textContent = liste.length + " durak, ilk duraktan başlayarak açıldı. " +
+                             "Toplam süre ve mesafe Google Haritalar ekranında yazıyor.";
+        }
         return;
     }
 
-    /* Sekme simdi aciliyor: OSRM cevabi gecikse de acilis engellenmesin. */
-    var pencere = rotaPenceresiAc();
-
-    /* Baslangic, duraklar, bitis */
-    var baslangic = (tur === "topla") ? { enlem: benimKonum.e, boylam: benimKonum.b } : MERKEZ;
-    var bitisMerkez = (tur === "topla" || tur === "merkezdentopla");
-
-    var noktalar = [osrmNokta(baslangic.enlem, baslangic.boylam)];
-    for (var i = 0; i < liste.length; i++) { noktalar.push(osrmNokta(liste[i].o.enlem, liste[i].o.boylam)); }
-    if (bitisMerkez) { noktalar.push(osrmNokta(MERKEZ.enlem, MERKEZ.boylam)); }
-
-    var not = document.getElementById("konumNot");
-    if (not) not.textContent = "Rota hesaplanıyor...";
-
-    osrmEnKisaTur(noktalar, function(v){
-        var sonIndeks = noktalar.length - 1;
-        var yeni = [];
-        for (var j = 0; j < v.sira.length; j++) {
-            var n = v.sira[j];
-            if (n === 0) continue;                       /* baslangic */
-            if (bitisMerkez && n === sonIndeks) continue; /* bitis merkezi */
-            yeni.push(liste[n - 1]);
-        }
-        if (yeni.length !== liste.length) { yeni = liste; }
-        rotaSirasiniUygula(yeni);
-        if (not) {
-            not.textContent = "Rota: " + metreYaz(v.mesafe) +
-                              ", yaklaşık " + Math.round(v.sure / 60) + " dk (trafiksiz).";
-        }
-        rotaHaritaAc(yeni, bitisMerkez ? MERKEZ : null, pencere);
-    }, function(h){
-        /* Direksiyon basindayken soru sorulmaz: ekrandaki siralamayla acilir,
-           en kisa tura gore duzenlenmedigi durum satirinda yazar. */
-        if (not) {
-            not.textContent = "Rota sunucusuna ulaşılamadı (" + h + "). " +
-                              "Duraklar EKRANDAKİ sırayla açıldı, en kısa tura göre düzenlenmedi.";
-        }
-        rotaHaritaAc(liste, bitisMerkez ? MERKEZ : null, pencere);
-    }, bitisMerkez);
+    rotaHaritaAc(liste, null, null);
 }
 
 /* Rota sirasindaki isimleri numarali metin olarak paylas.
@@ -2593,25 +2518,6 @@ function osrmIstek(adres, bitti, hata) {
 
 /* OSRM koordinati boylam,enlem sirasiyla ister */
 function osrmNokta(e, b) { return b + "," + e; }
-
-/* Baslangictan baslayip tum duraklari gezen en kisa turu ister.
-   noktalar[0] baslangic. Donen sira indeks dizisidir. */
-function osrmEnKisaTur(noktalar, bitti, hata, bitisSabit) {
-    var adres = OSRM + "/trip/v1/driving/" + noktalar.join(";") +
-                "?source=first&roundtrip=false&overview=false" +
-                "&destination=" + (bitisSabit ? "last" : "any");
-    osrmIstek(adres, function(v){
-        if (!v.waypoints || !v.trips || !v.trips.length) { hata("bos yanit"); return; }
-        var sira = [];
-        for (var i = 0; i < v.waypoints.length; i++) {
-            sira.push({ girdi: v.waypoints[i].waypoint_index, nokta: i });
-        }
-        sira.sort(function(a,b){ return a.girdi - b.girdi; });
-        var dizilim = [];
-        for (var j = 0; j < sira.length; j++) { dizilim.push(sira[j].nokta); }
-        bitti({ sira: dizilim, mesafe: v.trips[0].distance, sure: v.trips[0].duration });
-    }, hata);
-}
 
 /* Baslangictan her duraga olan yol mesafesi (metre) */
 function osrmMesafeler(noktalar, bitti, hata) {
