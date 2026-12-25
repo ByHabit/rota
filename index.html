@@ -180,7 +180,7 @@ window.addEventListener("beforeinstallprompt", function (e) {
     <header>
         <div>
             <h1>Öğrenci <span>Rotaları</span></h1>
-            <div class="tarih">Son güncelleme: 20.12.2026 15:42</div>
+            <div class="tarih">Son güncelleme: 25.12.2026 23:54</div>
         </div>
         <div class="bas-dugmeler">
             <button type="button" class="yonetim-btn kur-btn" id="kurBtn" onclick="anaEkranaEkle()" style="display:none">&#128241; Ana Ekrana Ekle</button>
@@ -2540,6 +2540,14 @@ function rotaHaritaAc(liste, bitisNoktasi, pencere, konumsuz) {
 
 function merkezVar() { return MERKEZ && typeof MERKEZ.enlem === "number"; }
 
+function elenenNotu(alinmis, koordinatsiz) {
+    var p = [];
+    if (alinmis > 0) { p.push(alinmis + " durak alındı işaretli"); }
+    if (koordinatsiz > 0) { p.push(koordinatsiz + " durağın koordinatı yok"); }
+    if (!p.length) return "";
+    return " " + p.join(", ") + "; rotaya girmedi.";
+}
+
 function rotaCalistir(tur) {
     document.getElementById("rotaModal").style.display = "none";
     var hedefBolum = null;
@@ -2578,13 +2586,19 @@ function rotaCalistir(tur) {
         rotaHaritaAc(liste, null, null, true);
         var n1 = document.getElementById("konumNot");
         if (n1) {
-            n1.textContent = liste.length + " durak, ilk duraktan başlayarak açıldı. " +
-                             "Toplam süre ve mesafe Google Haritalar ekranında yazıyor.";
+            n1.textContent = liste.length + " durak. Başlangıç: " + liste[0].o.ad + "." +
+                             elenenNotu(alinmisSayisi, koordinatsizSayisi) +
+                             " Toplam süre ve mesafe Google Haritalar ekranında yazıyor.";
         }
         return;
     }
 
     rotaHaritaAc(liste, null, null);
+    var n2 = document.getElementById("konumNot");
+    if (n2) {
+        n2.textContent = liste.length + " durak, senin konumundan başlayarak açıldı." +
+                         elenenNotu(alinmisSayisi, koordinatsizSayisi);
+    }
 }
 
 /* Rota sirasindaki isimleri numarali metin olarak paylas.
