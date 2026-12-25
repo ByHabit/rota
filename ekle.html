@@ -957,6 +957,17 @@ bolumler +
 '\n' +
 'function merkezVar() { return MERKEZ && typeof MERKEZ.enlem === "number"; }\n' +
 '\n' +
+/* Rotaya girmeyen duraklari kullaniciya tek cumlede anlatir.
+   Onceden bunlar yalnizca liste tamamen bosaldiginda soyleniyordu; bir kismi
+   elendiginde rota sessizce baska duraktan basliyor, kullanici hata saniyordu. */
+'function elenenNotu(alinmis, koordinatsiz) {\n' +
+'    var p = [];\n' +
+'    if (alinmis > 0) { p.push(alinmis + " durak alındı işaretli"); }\n' +
+'    if (koordinatsiz > 0) { p.push(koordinatsiz + " durağın koordinatı yok"); }\n' +
+'    if (!p.length) return "";\n' +
+'    return " " + p.join(", ") + "; rotaya girmedi.";\n' +
+'}\n' +
+'\n' +
 'function rotaCalistir(tur) {\n' +
 '    document.getElementById("rotaModal").style.display = "none";\n' +
 '    var hedefBolum = null;\n' +
@@ -995,13 +1006,19 @@ bolumler +
 '        rotaHaritaAc(liste, null, null, true);\n' +
 '        var n1 = document.getElementById("konumNot");\n' +
 '        if (n1) {\n' +
-'            n1.textContent = liste.length + " durak, ilk duraktan başlayarak açıldı. " +\n' +
-'                             "Toplam süre ve mesafe Google Haritalar ekranında yazıyor.";\n' +
+'            n1.textContent = liste.length + " durak. Başlangıç: " + liste[0].o.ad + "." +\n' +
+'                             elenenNotu(alinmisSayisi, koordinatsizSayisi) +\n' +
+'                             " Toplam süre ve mesafe Google Haritalar ekranında yazıyor.";\n' +
 '        }\n' +
 '        return;\n' +
 '    }\n' +
 '\n' +
 '    rotaHaritaAc(liste, null, null);\n' +
+'    var n2 = document.getElementById("konumNot");\n' +
+'    if (n2) {\n' +
+'        n2.textContent = liste.length + " durak, senin konumundan başlayarak açıldı." +\n' +
+'                         elenenNotu(alinmisSayisi, koordinatsizSayisi);\n' +
+'    }\n' +
 '}\n' +
 '\n' +
 '/* Rota sirasindaki isimleri numarali metin olarak paylas.\n' +
