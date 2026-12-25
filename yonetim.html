@@ -1417,6 +1417,16 @@ function listeSayfasiUret() {
 '    .btn-apple { background:#333D4B; color:#E8EDF3; }\n' +
 '    .btn-yesil { background:#3DD68C; color:#14181F; }\n' +
 '    .btn-mavi { background:#4C8DFF; color:#FFF; }\n' +
+'    .rota-grup-ad { font-size:13px; font-weight:700; color:#FFC400; text-align:left;\n' +
+'                    margin:16px 0 3px; }\n' +
+'    .rota-grup-ad.ikinci { color:#8FD3FF; }\n' +
+'    .rota-grup-alt { font-size:11.5px; color:#8A97A8; text-align:left; line-height:1.45;\n' +
+'                     margin-bottom:9px; }\n' +
+'    .rota-ikili { display:flex; gap:8px; align-items:stretch; }\n' +
+'    .rota-ikili .modal-btn { flex:1 1 0; min-width:0; margin-bottom:0; padding:11px 6px;\n' +
+'                             font-size:13px; line-height:1.25; }\n' +
+'    .rota-ikili .rota-alt { font-size:10.5px; margin-top:4px; }\n' +
+'    #rotaModal .btn-kapat { margin-top:16px; }\n' +
 '    .sure-sonuc { text-align:left; font-size:13px; line-height:1.5; }\n' +
 '    .sure-toplam { font-size:19px; font-weight:800; color:#3DD68C; text-align:center;\n' +
 '                   margin:2px 0 2px; font-variant-numeric:tabular-nums; }\n' +
@@ -1520,9 +1530,20 @@ bolumler +
 '    <div class="modal-kutu">\n' +
 '        <div class="modal-baslik">Rotayı Nasıl Kuralım?</div>\n' +
 '        <div class="rota-durum" id="rotaDurumNot"></div>\n' +
-'        <button class="modal-btn btn-gmaps" onclick="rotaCalistir(\'mevcut\')">&#128663; Mevcut Sırayla Aç<span class="rota-alt">Senin konumundan başlar, sürüş için</span></button>\n' +
-'        <button class="modal-btn btn-mavi" onclick="rotaCalistir(\'hesap\')">&#9201; Toplam Süre — Haritasız<span class="rota-alt">Listeyi sırayla hesaplar, harita açılmaz</span></button>\n' +
-'        <button class="modal-btn btn-yesil" onclick="rotaCalistir(\'sure\')">&#128506; İlk Duraktan Haritada Aç<span class="rota-alt">Senin konumun hesaba katılmaz</span></button>\n' +
+'\n' +
+'        <div class="rota-grup-ad">&#128663; Aracın Bulunduğu Yerden</div>\n' +
+'        <div class="rota-grup-alt">Şu an neredeysen oradan başlar. Sahada sürüş için kullandığın yol budur.</div>\n' +
+'        <div class="rota-ikili">\n' +
+'            <button class="modal-btn btn-gmaps" onclick="rotaCalistir(\'mevcut\')">Haritada Sür<span class="rota-alt">navigasyon açılır</span></button>\n' +
+'            <button class="modal-btn btn-mavi" onclick="rotaCalistir(\'hesapKonum\')">Süreyi Gör<span class="rota-alt">harita açılmaz</span></button>\n' +
+'        </div>\n' +
+'\n' +
+'        <div class="rota-grup-ad ikinci">&#128205; Listenin İlk Durağından</div>\n' +
+'        <div class="rota-grup-alt">Senin konumun sayılmaz. Başka şoförün yolunu ya da iki sıralamayı karşılaştırmak için.</div>\n' +
+'        <div class="rota-ikili">\n' +
+'            <button class="modal-btn btn-apple" onclick="rotaCalistir(\'sure\')">Haritada Gör<span class="rota-alt">yolu incelemek için</span></button>\n' +
+'            <button class="modal-btn btn-mavi" onclick="rotaCalistir(\'hesap\')">Süreyi Gör<span class="rota-alt">harita açılmaz</span></button>\n' +
+'        </div>\n' +
 '        <button class="modal-btn btn-kapat" onclick="document.getElementById(\'rotaModal\').style.display=\'none\'">Vazgeç</button>\n' +
 '    </div>\n' +
 '</div>\n' +
@@ -2021,8 +2042,9 @@ bolumler +
 '    rotaYedegiGizle();\n' +
 '\n' +
 '    /* Haritasiz hesap: 10 durak siniri Google Haritalar\u0027in siniri, burada gecerli degil. */\n' +
-'    if (tur === "hesap") {\n' +
-'        sureHesabiAc(liste, elenenNotu(alinmisSayisi, koordinatsizSayisi));\n' +
+'    if (tur === "hesap" || tur === "hesapKonum") {\n' +
+'        sureHesabiAc(liste, elenenNotu(alinmisSayisi, koordinatsizSayisi),\n' +
+'                     tur === "hesapKonum");\n' +
 '        return;\n' +
 '    }\n' +
 '\n' +
@@ -2175,21 +2197,22 @@ bolumler +
 '    return d;\n' +
 '}\n' +
 '\n' +
-'function sureSonucunuYaz(liste, v, elenen) {\n' +
+'function sureSonucunuYaz(adlar, v, elenen, ilkNumara) {\n' +
 '    var k = sureKutusu();\n' +
 '    if (!k) return;\n' +
 '    sureSatiri(k, "sure-toplam", sureYaz(v.sure) + "  ·  " + metreYaz(v.mesafe));\n' +
-'    sureSatiri(k, "sure-alt", liste.length + " durak:  " + liste[0].o.ad +\n' +
-'                              "  →  " + liste[liste.length - 1].o.ad);\n' +
+'    var durak = adlar.length - (ilkNumara === 1 ? 1 : 0);\n' +
+'    sureSatiri(k, "sure-alt", durak + " durak:  " + adlar[0] +\n' +
+'                              "  →  " + adlar[adlar.length - 1]);\n' +
 '    if (elenen) { sureSatiri(k, "sure-uyari", elenen.replace(/^ /, "")); }\n' +
 '    var kut = document.createElement("div");\n' +
 '    kut.className = "sure-liste";\n' +
-'    for (var i = 0; i < v.bacaklar.length && i + 1 < liste.length; i++) {\n' +
+'    for (var i = 0; i < v.bacaklar.length && i + 1 < adlar.length; i++) {\n' +
 '        var sat = document.createElement("div");\n' +
 '        sat.className = "sure-bacak";\n' +
 '        var a = document.createElement("span");\n' +
 '        a.className = "ad";\n' +
-'        a.textContent = (i + 2) + ". " + liste[i + 1].o.ad;\n' +
+'        a.textContent = (ilkNumara + i) + ". " + adlar[i + 1];\n' +
 '        var d = document.createElement("span");\n' +
 '        d.className = "deger";\n' +
 '        d.textContent = sureYaz(v.bacaklar[i].sure) + " · " + metreYaz(v.bacaklar[i].mesafe);\n' +
@@ -2197,31 +2220,49 @@ bolumler +
 '        kut.appendChild(sat);\n' +
 '    }\n' +
 '    k.appendChild(kut);\n' +
-'    sureSatiri(k, "ayar-not", "Boş yol süresidir; trafik ve durak beklemeleri dahil değildir.");\n' +
+'    sureSatiri(k, "ayar-not", "Boş yol süresidir: trafik, ışıklar ve durak beklemeleri " +\n' +
+'                              "dahil değildir. Gerçek süre genelde %20-30 daha uzun çıkar. " +\n' +
+'                              "Sıralamaları karşılaştırmak için birebir doğrudur.");\n' +
 '}\n' +
 '\n' +
-'function sureHesabiAc(liste, elenen) {\n' +
+/* konumdan=true ise aracin su anki yeri de ilk nokta olarak hesaba girer */
+'function sureHesabiAc(liste, elenen, konumdan) {\n' +
 '    var k = sureKutusu();\n' +
 '    if (k) { sureSatiri(k, "sure-alt", "Hesaplanıyor..."); }\n' +
 '    document.getElementById("sureModal").style.display = "flex";\n' +
-'    if (liste.length < 2) {\n' +
+'    if (konumdan && !benimKonum) {\n' +
+'        var kk = sureKutusu();\n' +
+'        if (kk) {\n' +
+'            sureSatiri(kk, "sure-uyari", "Önce konumun alınmalı.");\n' +
+'            sureSatiri(kk, "sure-alt", "Listenin üstündeki \\u0022Uzaklık Hesapla\\u0022 " +\n' +
+'                                       "düğmesine bas, sonra tekrar dene.");\n' +
+'        }\n' +
+'        return;\n' +
+'    }\n' +
+'    var nk = [], adlar = [];\n' +
+'    if (konumdan) {\n' +
+'        nk.push(osrmNokta(benimKonum.e, benimKonum.b));\n' +
+'        adlar.push("Bulunduğun yer");\n' +
+'    }\n' +
+'    for (var i = 0; i < liste.length; i++) {\n' +
+'        nk.push(osrmNokta(liste[i].o.enlem, liste[i].o.boylam));\n' +
+'        adlar.push(liste[i].o.ad);\n' +
+'    }\n' +
+'    if (nk.length < 2) {\n' +
 '        var k2 = sureKutusu();\n' +
 '        if (k2) { sureSatiri(k2, "sure-uyari", "Süre hesabı için en az iki durak gerekiyor."); }\n' +
 '        return;\n' +
 '    }\n' +
-'    var nk = [];\n' +
-'    for (var i = 0; i < liste.length; i++) {\n' +
-'        nk.push(osrmNokta(liste[i].o.enlem, liste[i].o.boylam));\n' +
-'    }\n' +
+'    var ilkNumara = konumdan ? 1 : 2;\n' +
 '    osrmRotaSuresi(nk, function(v){\n' +
-'        sureSonucunuYaz(liste, v, elenen);\n' +
+'        sureSonucunuYaz(adlar, v, elenen, ilkNumara);\n' +
 '    }, function(h){\n' +
 '        var k3 = sureKutusu();\n' +
 '        if (!k3) return;\n' +
 '        sureSatiri(k3, "sure-uyari", "Süre alınamadı (" + h + ").");\n' +
 '        sureSatiri(k3, "sure-alt", "İnternet yoksa veya yol sunucusu yanıt vermiyorsa " +\n' +
-'                                   "olur. Tekrar dene, ya da \\u0022İlk Duraktan Haritada Aç\\u0022 " +\n' +
-'                                   "ile Google Haritalar\\u0027dan bak.");\n' +
+'                                   "olur. Tekrar dene, ya da aynı gruptaki " +\n' +
+'                                   "\\u0022Haritada\\u0022 düğmesiyle Google Haritalar\\u0027dan bak.");\n' +
 '    });\n' +
 '}\n' +
 '\n' +
