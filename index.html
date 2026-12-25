@@ -172,6 +172,19 @@ window.addEventListener("beforeinstallprompt", function (e) {
     .ayar-sec .alt { display:block; font-size:11px; font-weight:400; color:#7E8A99; margin-top:2px; }
     .btn-apple { background:#333D4B; color:#E8EDF3; }
     .btn-yesil { background:#3DD68C; color:#14181F; }
+    .btn-mavi { background:#4C8DFF; color:#FFF; }
+    .sure-sonuc { text-align:left; font-size:13px; line-height:1.5; }
+    .sure-toplam { font-size:19px; font-weight:800; color:#3DD68C; text-align:center;
+                   margin:2px 0 2px; font-variant-numeric:tabular-nums; }
+    .sure-alt { text-align:center; color:#8A97A8; font-size:12px; margin-bottom:12px;
+                line-height:1.5; }
+    .sure-liste { max-height:38vh; overflow-y:auto; margin-bottom:10px; }
+    .sure-bacak { display:flex; justify-content:space-between; gap:10px; padding:6px 0;
+                  border-top:1px solid #2A323D; }
+    .sure-bacak .ad { flex:1 1 auto; min-width:0; overflow:hidden;
+                      text-overflow:ellipsis; white-space:nowrap; }
+    .sure-bacak .deger { flex:0 0 auto; color:#AAB6C4; font-variant-numeric:tabular-nums; }
+    .sure-uyari { color:#FFC400; font-size:12px; margin-bottom:10px; line-height:1.5; }
     .btn-kapat { background:transparent; color:#8A97A8; margin-top:6px; margin-bottom:0; font-size:13px; }
 </style>
 </head>
@@ -180,7 +193,7 @@ window.addEventListener("beforeinstallprompt", function (e) {
     <header>
         <div>
             <h1>Öğrenci <span>Rotaları</span></h1>
-            <div class="tarih">Son güncelleme: 25.12.2026 23:54</div>
+            <div class="tarih">Son güncelleme: 26.12.2026 00:31</div>
         </div>
         <div class="bas-dugmeler">
             <button type="button" class="yonetim-btn kur-btn" id="kurBtn" onclick="anaEkranaEkle()" style="display:none">&#128241; Ana Ekrana Ekle</button>
@@ -2078,13 +2091,22 @@ window.addEventListener("beforeinstallprompt", function (e) {
     </div>
 </div>
 
+<div class="modal-perde" id="sureModal" onclick="modalKapat(event, 'sureModal')">
+    <div class="modal-kutu">
+        <div class="modal-baslik">Toplam Süre</div>
+        <div class="sure-sonuc" id="sureSonuc"></div>
+        <button class="modal-btn btn-kapat" onclick="document.getElementById('sureModal').style.display='none'">Kapat</button>
+    </div>
+</div>
+
 <!-- Rota Sıralama Menüsü -->
 <div class="modal-perde" id="rotaModal" onclick="modalKapat(event, 'rotaModal')">
     <div class="modal-kutu">
         <div class="modal-baslik">Rotayı Nasıl Kuralım?</div>
         <div class="rota-durum" id="rotaDurumNot"></div>
         <button class="modal-btn btn-gmaps" onclick="rotaCalistir('mevcut')">&#128663; Mevcut Sırayla Aç<span class="rota-alt">Senin konumundan başlar, sürüş için</span></button>
-        <button class="modal-btn btn-yesil" onclick="rotaCalistir('sure')">&#9201; Süre Hesabı — İlk Duraktan<span class="rota-alt">Senin konumun hesaba katılmaz</span></button>
+        <button class="modal-btn btn-mavi" onclick="rotaCalistir('hesap')">&#9201; Toplam Süre — Haritasız<span class="rota-alt">Listeyi sırayla hesaplar, harita açılmaz</span></button>
+        <button class="modal-btn btn-yesil" onclick="rotaCalistir('sure')">&#128506; İlk Duraktan Haritada Aç<span class="rota-alt">Senin konumun hesaba katılmaz</span></button>
         <button class="modal-btn btn-kapat" onclick="document.getElementById('rotaModal').style.display='none'">Vazgeç</button>
     </div>
 </div>
@@ -2578,6 +2600,13 @@ function rotaCalistir(tur) {
     }
 
     rotaYedegiGizle();
+
+    /* Haritasiz hesap: 10 durak siniri Google Haritalar'in siniri, burada gecerli degil. */
+    if (tur === "hesap") {
+        sureHesabiAc(liste, elenenNotu(alinmisSayisi, koordinatsizSayisi));
+        return;
+    }
+
     if (!rotaSinirOnayi(liste.length)) return;
 
     if (tur === "sure") {
@@ -2669,6 +2698,107 @@ function osrmMesafeler(noktalar, bitti, hata) {
         if (!v.distances || !v.distances[0]) { hata("bos yanit"); return; }
         bitti({ mesafeler: v.distances[0], sureler: v.durations ? v.durations[0] : null });
     }, hata);
+}
+
+function sureYaz(sn) {
+    if (typeof sn !== "number" || !isFinite(sn)) return "?";
+    var d = Math.round(sn / 60);
+    if (d < 60) return d + " dk";
+    var s = Math.floor(d / 60), k = d % 60;
+    return k ? (s + " sa " + k + " dk") : (s + " saat");
+}
+
+function osrmRotaSuresi(noktalar, bitti, hata) {
+    var yol = OSRM + "/route/v1/driving/" + noktalar.join(";") + "?overview=false";
+    osrmIstek(yol, function(v){
+        var r = v.routes && v.routes[0];
+        if (!r || typeof r.duration !== "number") { osrmTabloSuresi(noktalar, bitti, hata); return; }
+        var bacaklar = [], lg = r.legs || [];
+        for (var i = 0; i < lg.length; i++) {
+            bacaklar.push({ sure: lg[i].duration, mesafe: lg[i].distance });
+        }
+        bitti({ sure: r.duration, mesafe: r.distance, bacaklar: bacaklar });
+    }, function(){ osrmTabloSuresi(noktalar, bitti, hata); });
+}
+
+function osrmTabloSuresi(noktalar, bitti, hata) {
+    var adres = OSRM + "/table/v1/driving/" + noktalar.join(";") + "?annotations=distance,duration";
+    osrmIstek(adres, function(v){
+        if (!v.durations || !v.distances) { hata("eksik yanıt"); return; }
+        var ts = 0, tm = 0, bacaklar = [];
+        for (var i = 0; i + 1 < noktalar.length; i++) {
+            var s = v.durations[i] ? v.durations[i][i + 1] : null;
+            var m = v.distances[i] ? v.distances[i][i + 1] : null;
+            if (typeof s !== "number" || typeof m !== "number") { hata("eksik bacak"); return; }
+            ts += s; tm += m;
+            bacaklar.push({ sure: s, mesafe: m });
+        }
+        bitti({ sure: ts, mesafe: tm, bacaklar: bacaklar });
+    }, hata);
+}
+
+function sureKutusu() {
+    var k = document.getElementById("sureSonuc");
+    if (k) { while (k.firstChild) { k.removeChild(k.firstChild); } }
+    return k;
+}
+
+function sureSatiri(kap, sinif, metin) {
+    var d = document.createElement("div");
+    d.className = sinif;
+    d.textContent = metin;
+    kap.appendChild(d);
+    return d;
+}
+
+function sureSonucunuYaz(liste, v, elenen) {
+    var k = sureKutusu();
+    if (!k) return;
+    sureSatiri(k, "sure-toplam", sureYaz(v.sure) + "  ·  " + metreYaz(v.mesafe));
+    sureSatiri(k, "sure-alt", liste.length + " durak:  " + liste[0].o.ad +
+                              "  →  " + liste[liste.length - 1].o.ad);
+    if (elenen) { sureSatiri(k, "sure-uyari", elenen.replace(/^ /, "")); }
+    var kut = document.createElement("div");
+    kut.className = "sure-liste";
+    for (var i = 0; i < v.bacaklar.length && i + 1 < liste.length; i++) {
+        var sat = document.createElement("div");
+        sat.className = "sure-bacak";
+        var a = document.createElement("span");
+        a.className = "ad";
+        a.textContent = (i + 2) + ". " + liste[i + 1].o.ad;
+        var d = document.createElement("span");
+        d.className = "deger";
+        d.textContent = sureYaz(v.bacaklar[i].sure) + " · " + metreYaz(v.bacaklar[i].mesafe);
+        sat.appendChild(a); sat.appendChild(d);
+        kut.appendChild(sat);
+    }
+    k.appendChild(kut);
+    sureSatiri(k, "ayar-not", "Boş yol süresidir; trafik ve durak beklemeleri dahil değildir.");
+}
+
+function sureHesabiAc(liste, elenen) {
+    var k = sureKutusu();
+    if (k) { sureSatiri(k, "sure-alt", "Hesaplanıyor..."); }
+    document.getElementById("sureModal").style.display = "flex";
+    if (liste.length < 2) {
+        var k2 = sureKutusu();
+        if (k2) { sureSatiri(k2, "sure-uyari", "Süre hesabı için en az iki durak gerekiyor."); }
+        return;
+    }
+    var nk = [];
+    for (var i = 0; i < liste.length; i++) {
+        nk.push(osrmNokta(liste[i].o.enlem, liste[i].o.boylam));
+    }
+    osrmRotaSuresi(nk, function(v){
+        sureSonucunuYaz(liste, v, elenen);
+    }, function(h){
+        var k3 = sureKutusu();
+        if (!k3) return;
+        sureSatiri(k3, "sure-uyari", "Süre alınamadı (" + h + ").");
+        sureSatiri(k3, "sure-alt", "İnternet yoksa veya yol sunucusu yanıt vermiyorsa " +
+                                   "olur. Tekrar dene, ya da \u0022İlk Duraktan Haritada Aç\u0022 " +
+                                   "ile Google Haritalar\u0027dan bak.");
+    });
 }
 
 function konumAl() {
